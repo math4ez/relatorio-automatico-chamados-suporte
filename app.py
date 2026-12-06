@@ -21,6 +21,11 @@ st.caption(
     "Projeto de portfólio com dados de exemplo sintéticos. "
     "Não envie dados sigilosos para demonstrações públicas."
 )
+st.info(
+    "Integração leve: este relatório aceita diretamente o CSV exportado pela "
+    "Triagem inteligente de chamados, preservando categoria, prioridade, "
+    "SLA, confiança e descrição."
+)
 
 sample_path = Path(__file__).parent / "dados" / "chamados_exemplo.csv"
 use_sample = st.toggle("Usar os 240 chamados fictícios de exemplo", value=True)

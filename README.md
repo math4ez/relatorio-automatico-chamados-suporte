@@ -21,6 +21,7 @@ Equipes de suporte exportam chamados de sistemas diferentes e gastam tempo repet
 - gera um resumo automático em português;
 - exporta um **relatório Excel formatado** com resumo, gráficos e dados tratados;
 - inclui uma demo web que processa CSV somente no navegador;
+- aceita diretamente o CSV exportado pela Triagem inteligente de chamados;
 - inclui 240 chamados sintéticos para teste, sem dados reais.
 
 ## Resultado com os dados de exemplo
@@ -56,6 +57,9 @@ Colunas opcionais:
 | `sla_horas` | meta de SLA para comparação |
 | `reaberto` | cálculo da taxa de reabertura |
 | `equipe` ou `responsavel` | contexto operacional |
+| `confianca_categoria` | confiança da classificação feita pela triagem por IA |
+| `origem_triagem` | origem do registro, por exemplo `triagem-ia` |
+| `descricao` | texto original do chamado |
 
 Exemplo mínimo:
 
@@ -64,6 +68,20 @@ abertura;fechamento;categoria;prioridade;status;sla_horas
 01/11/2026 08:00;01/11/2026 10:30;Rede;Alta;Resolvido;8
 01/11/2026 09:15;;Acesso e contas;Média;Aberto;24
 ```
+
+## Integração com a triagem por IA
+
+Este projeto forma um fluxo leve com a
+[Triagem inteligente de chamados de suporte](https://github.com/math4ez/triagem-ia-chamados-suporte).
+A triagem classifica o texto do chamado e exporta um CSV padronizado com
+categoria, prioridade, status inicial, meta de SLA, confiança e descrição.
+Este relatório lê esse arquivo sem conversão manual e preserva os metadados
+nos dados tratados.
+
+Na demo do portfólio, o botão **Enviar para o relatório** da triagem transfere
+o chamado no próprio navegador. Também é possível baixar o CSV em uma demo e
+enviá-lo manualmente aqui. Os repositórios continuam separados; o contrato
+CSV é a integração entre eles.
 
 ## Como executar
 

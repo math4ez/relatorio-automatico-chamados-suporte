@@ -55,6 +55,14 @@ ALIASES = {
     },
     "reaberto": {"reaberto", "reabertura", "foi reaberto"},
     "equipe": {"equipe", "grupo responsavel", "time", "analista", "responsavel"},
+    # Metadados opcionais do contrato de integração com a triagem por IA.
+    "confianca_categoria": {
+        "confianca categoria",
+        "confianca da categoria",
+        "confianca",
+    },
+    "origem_triagem": {"origem triagem", "origem da triagem", "origem"},
+    "descricao": {"descricao", "texto do chamado", "texto chamado"},
 }
 
 REQUIRED_COLUMNS = {"abertura", "categoria", "prioridade", "status"}
@@ -125,6 +133,26 @@ def read_tickets(source: BinaryIO | BytesIO, filename: str = "") -> pd.DataFrame
     return normalize_tickets(frame)
 
 
+def _parse_dates(values: pd.Series) -> pd.Series:
+    """Aceita ISO (AAAA-MM-DD) e datas brasileiras (DD/MM/AAAA) sem trocar mês/dia."""
+    text = values.astype("string").str.strip()
+    parsed = pd.Series(pd.NaT, index=values.index, dtype="datetime64[ns]")
+    iso_mask = text.str.match(r"^\d{4}-\d{2}-\d{2}", na=False).fillna(False).astype(bool)
+    if iso_mask.any():
+        parsed.loc[iso_mask] = pd.to_datetime(
+            text.loc[iso_mask], errors="coerce", format="mixed"
+        )
+    other_mask = ~iso_mask & text.notna() & text.ne("").fillna(False).astype(bool)
+    if other_mask.any():
+        parsed.loc[other_mask] = pd.to_datetime(
+            text.loc[other_mask],
+            errors="coerce",
+            dayfirst=True,
+            format="mixed",
+        )
+    return parsed
+
+
 def normalize_tickets(frame: pd.DataFrame) -> pd.DataFrame:
     """Normaliza colunas e tipos, levantando erro claro se faltar algo essencial."""
     if frame.empty:
@@ -147,20 +175,25 @@ def normalize_tickets(frame: pd.DataFrame) -> pd.DataFrame:
 
     keep = [column for column in ALIASES if column in renamed.columns]
     data = renamed[keep].copy()
-    data["abertura"] = pd.to_datetime(data["abertura"], errors="coerce", dayfirst=True)
+    data["abertura"] = _parse_dates(data["abertura"])
     if "fechamento" in data:
-        data["fechamento"] = pd.to_datetime(
-            data["fechamento"], errors="coerce", dayfirst=True
-        )
+        data["fechamento"] = _parse_dates(data["fechamento"])
 
-    for column in ("categoria", "prioridade", "status", "equipe"):
+    for column in (
+        "categoria",
+        "prioridade",
+        "status",
+        "equipe",
+        "origem_triagem",
+        "descricao",
+    ):
         if column in data:
             data[column] = (
                 data[column].fillna("Não informado").astype(str).str.strip()
             )
             data.loc[data[column] == "", column] = "Não informado"
 
-    for column in ("sla_horas", "tempo_resolucao_horas"):
+    for column in ("sla_horas", "tempo_resolucao_horas", "confianca_categoria"):
         if column in data:
             values = data[column].astype(str).str.replace(",", ".", regex=False)
             data[column] = pd.to_numeric(values, errors="coerce")

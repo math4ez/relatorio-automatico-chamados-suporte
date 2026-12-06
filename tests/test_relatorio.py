@@ -40,6 +40,25 @@ class ReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "categoria"):
             normalize_tickets(frame)
 
+    def test_reads_csv_exported_by_ai_triage(self):
+        csv = (
+            "id;abertura;fechamento;categoria;prioridade;status;sla_horas;"
+            "confianca_categoria;origem_triagem;descricao\n"
+            "CH-1;2026-12-06 16:45:00;;Rede;Alta;Aberto;4;0.87;triagem-ia;"
+            "\"A internet do setor caiu; ninguém consegue trabalhar.\"\n"
+        ).encode("utf-8-sig")
+        data = read_tickets(BytesIO(csv), "chamado-triado.csv")
+        report = build_report(data)
+
+        self.assertEqual(report.total, 1)
+        self.assertEqual(data.loc[0, "abertura"].month, 12)
+        self.assertEqual(data.loc[0, "abertura"].day, 6)
+        self.assertEqual(data.loc[0, "categoria"], "Rede")
+        self.assertEqual(float(data.loc[0, "sla_horas"]), 4)
+        self.assertEqual(float(data.loc[0, "confianca_categoria"]), 0.87)
+        self.assertEqual(data.loc[0, "origem_triagem"], "triagem-ia")
+        self.assertIn("internet do setor", data.loc[0, "descricao"])
+
     def test_excel_export_has_expected_sheets(self):
         frame = pd.DataFrame(
             {
