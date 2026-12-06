@@ -122,6 +122,65 @@ python -m unittest discover -s tests -v
     └── test_relatorio.py
 ```
 
+## Decisões de arquitetura
+
+### 1. Como foi moldado o banco de dados?
+
+Não há banco de dados relacional. O projeto trabalha com uma tabela de
+chamados em CSV ou Excel, carregada em um `DataFrame` do pandas. As colunas
+obrigatórias são abertura, categoria, prioridade e status. Também são aceitos
+identificação, fechamento, SLA em horas, tempo de resolução, reabertura,
+equipe, confiança da categoria, origem da triagem e descrição. Nomes comuns em
+português são normalizados por aliases, datas brasileiras e ISO são
+interpretadas, números com vírgula decimal são convertidos e o tempo de
+resolução é calculado quando há abertura e fechamento. A base de exemplo tem
+240 chamados sintéticos. Nenhum arquivo enviado é persistido pelo projeto.
+
+### 2. Como foi resolvida a parte de autenticação?
+
+Não há autenticação, porque a demo processa o arquivo no navegador e a versão
+Streamlit foi pensada para execução local ou em ambiente controlado, sem contas
+e sem armazenamento dos dados. Se fosse hospedada para uma equipe, precisaria
+de SSO/OAuth2, permissões por perfil, auditoria de acesso e regras de retenção,
+principalmente porque exportações de chamados podem conter dados internos.
+
+### 3. Como foram integrados os serviços externos, se houver?
+
+Não há integração direta com ITSM nem chamada a API externa. A integração com a
+Triagem inteligente de chamados acontece por um contrato CSV padronizado ou,
+entre as demos, por `sessionStorage` no navegador. O relatório preserva
+categoria, prioridade, SLA, confiança, origem e descrição recebidos da
+triagem. A saída é um arquivo Excel formatado, gerado localmente com openpyxl.
+
+### 4. Como foram tratados os erros?
+
+O leitor aceita CSV com vírgula ou ponto e vírgula e codificações UTF-8 ou
+Latin-1. Arquivo sem linhas, ausência de coluna obrigatória e ausência de data
+de abertura válida geram mensagens claras. Datas e números inválidos são
+convertidos para valores ausentes; tempos de resolução negativos são
+descartados; textos vazios viram “Não informado”. Indicadores sem dados
+suficientes são mostrados como indisponíveis em vez de receberem um valor
+inventado. Na interface, falhas de processamento são exibidas ao usuário sem
+gerar um relatório parcial.
+
+### 5. Como foi estruturado o projeto e por quê?
+
+`relatorio.py` concentra leitura, normalização, cálculo dos indicadores e
+exportação para Excel. `app.py` é a interface Streamlit, `docs/index.html` é a
+demo estática e `tests/test_relatorio.py` cobre aliases, CSV da triagem,
+erros de coluna e as abas do Excel. Separar o núcleo da interface permite
+testar as regras de negócio sem navegador e reutilizar o mesmo processamento em
+outra interface ou automação.
+
+### 6. Como foi utilizada a IA dentro desse software?
+
+Este projeto, isoladamente, **não usa IA**: não treina modelo, não chama LLM e
+não faz inferência. Ele é a etapa de automação e análise de dados do fluxo. A
+IA está na triagem anterior, que classifica categoria e prioridade e pode
+enviar ao relatório a confiança e a origem dessa classificação. Aqui, os
+indicadores e o resumo são calculados por regras determinísticas a partir dos
+dados recebidos.
+
 ## Tecnologias
 
 - Python
