@@ -18,7 +18,8 @@ st.write(
     "de volume, resolução e SLA sem montar o relatório manualmente."
 )
 st.caption(
-    "Projeto de portfólio com dados de exemplo sintéticos. "
+    "Base de exemplo: 24.918 incidentes reais anonimizados do dataset "
+    "público do UCI Machine Learning Repository (CC BY 4.0). "
     "Não envie dados sigilosos para demonstrações públicas."
 )
 st.info(
@@ -27,8 +28,8 @@ st.info(
     "SLA, confiança e descrição."
 )
 
-sample_path = Path(__file__).parent / "dados" / "chamados_exemplo.csv"
-use_sample = st.toggle("Usar os 240 chamados fictícios de exemplo", value=True)
+sample_path = Path(__file__).parent / "dados" / "chamados_publicos.csv"
+use_sample = st.toggle("Usar a base pública de exemplo (24.918 incidentes, UCI)", value=True)
 uploaded = st.file_uploader(
     "Ou envie seu arquivo CSV/XLSX",
     type=["csv", "xlsx", "xls"],

@@ -30,6 +30,8 @@ ALIASES = {
         "criado em",
         "data criacao",
         "data de criacao",
+        "opened at",
+        "created at",
     },
     "fechamento": {
         "fechamento",
@@ -40,10 +42,12 @@ ALIASES = {
         "data resolucao",
         "data de resolucao",
         "concluido em",
+        "resolved at",
+        "closed at",
     },
-    "categoria": {"categoria", "tipo", "assunto", "grupo", "classificacao"},
-    "prioridade": {"prioridade", "urgencia", "criticidade"},
-    "status": {"status", "situacao", "estado"},
+    "categoria": {"categoria", "tipo", "assunto", "grupo", "classificacao", "category"},
+    "prioridade": {"prioridade", "urgencia", "criticidade", "priority"},
+    "status": {"status", "situacao", "estado", "incident state", "state"},
     "sla_horas": {"sla horas", "sla (h)", "meta sla", "prazo sla", "sla"},
     "tempo_resolucao_horas": {
         "tempo resolucao horas",
@@ -54,6 +58,15 @@ ALIASES = {
         "tempo atendimento horas",
     },
     "reaberto": {"reaberto", "reabertura", "foi reaberto"},
+    # Resultado de SLA já registrado pelo sistema de origem (ex.: made_sla
+    # do ServiceNow). Quando presente, tem preferência sobre sla_horas.
+    "dentro_sla": {
+        "dentro sla",
+        "dentro do sla",
+        "made sla",
+        "sla cumprido",
+        "cumpriu sla",
+    },
     "equipe": {"equipe", "grupo responsavel", "time", "analista", "responsavel"},
     # Metadados opcionais do contrato de integração com a triagem por IA.
     "confianca_categoria": {
@@ -77,8 +90,11 @@ RESOLVED_STATUSES = {
     "encerrada",
     "solucionado",
     "solucionada",
+    "closed",
+    "resolved",
 }
 TRUE_VALUES = {"sim", "s", "true", "1", "yes", "y", "reaberto"}
+FALSE_VALUES = {"nao", "n", "false", "0", "no"}
 
 
 def _normalize_text(value: object) -> str:
@@ -219,6 +235,19 @@ def normalize_tickets(frame: pd.DataFrame) -> pd.DataFrame:
             or value == 1
         )
 
+    if "dentro_sla" in data:
+        def _parse_sla(value: object) -> object:
+            if isinstance(value, bool):
+                return value
+            text = _normalize_text(value)
+            if text in TRUE_VALUES:
+                return True
+            if text in FALSE_VALUES:
+                return False
+            return pd.NA
+
+        data["dentro_sla"] = data["dentro_sla"].map(_parse_sla).astype("boolean")
+
     data = data.dropna(subset=["abertura"]).reset_index(drop=True)
     if data.empty:
         raise ValueError("Nenhuma data de abertura válida foi encontrada.")
@@ -257,8 +286,8 @@ class Report:
             )
         if self.sla_rate is not None:
             parts.append(
-                f"{self.sla_rate:.1%} dos chamados resolvidos com meta "
-                "informada ficaram dentro do SLA."
+                f"{self.sla_rate:.1%} dos chamados resolvidos com SLA "
+                "registrado ficaram dentro do SLA."
             )
         if not self.by_category.empty:
             category = str(self.by_category.index[0])
@@ -282,7 +311,13 @@ def build_report(data: pd.DataFrame) -> Report:
     median = float(resolution_times.median()) if not resolution_times.empty else None
 
     sla_rate = None
-    if "sla_horas" in data:
+    if "dentro_sla" in data:
+        # Resultado registrado na origem (ex.: made_sla): denominador são os
+        # resolvidos com esse campo preenchido.
+        sla_registrado = data.loc[resolved_mask, "dentro_sla"].dropna()
+        if not sla_registrado.empty:
+            sla_rate = float(sla_registrado.mean())
+    if sla_rate is None and "sla_horas" in data:
         sla_data = data.loc[
             resolved_mask
             & data["sla_horas"].notna()

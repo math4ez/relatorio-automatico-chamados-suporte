@@ -59,6 +59,40 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(data.loc[0, "origem_triagem"], "triagem-ia")
         self.assertIn("internet do setor", data.loc[0, "descricao"])
 
+    def test_uses_recorded_sla_result_when_available(self):
+        # dentro_sla (ex.: made_sla do ServiceNow) tem preferência sobre a
+        # comparação tempo x sla_horas e aceita Sim/Não e True/False.
+        frame = pd.DataFrame(
+            {
+                "abertura": ["01/11/2026", "01/11/2026", "01/11/2026"],
+                "categoria": ["Rede", "Rede", "Acesso"],
+                "prioridade": ["Alta", "Alta", "Baixa"],
+                "status": ["Fechado", "Fechado", "Fechado"],
+                "tempo_resolucao_horas": [100, 1, 1],
+                "sla_horas": [8, 8, 8],
+                "dentro_sla": ["Sim", "Não", ""],
+            }
+        )
+        report = build_report(normalize_tickets(frame))
+        self.assertEqual(report.sla_rate, 0.5)
+
+    def test_reads_english_servicenow_columns(self):
+        frame = pd.DataFrame(
+            {
+                "opened_at": ["2016-02-29 01:16"],
+                "resolved_at": ["2016-02-29 11:29"],
+                "category": ["Category 55"],
+                "priority": ["3 - Moderate"],
+                "incident_state": ["Closed"],
+                "made_sla": [True],
+            }
+        )
+        data = normalize_tickets(frame)
+        report = build_report(data)
+        self.assertEqual(report.total, 1)
+        self.assertEqual(report.sla_rate, 1)
+        self.assertAlmostEqual(report.average_resolution_hours, 10 + 13 / 60)
+
     def test_excel_export_has_expected_sheets(self):
         frame = pd.DataFrame(
             {
